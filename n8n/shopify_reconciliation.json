@@ -1,0 +1,202 @@
+{
+  "name": "Supplier Stock - Shopify Reconciliation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-run",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "every-6-hours",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{($env.API_BASE_URL || 'http://api:8000') + \"/api/shopify/sync\"}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.API_AUTH_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "id": "fetch-shopify-products-and-inventory",
+      "name": "Fetch Shopify products and inventory",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        50
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{($env.API_BASE_URL || 'http://api:8000') + \"/api/suppliers\"}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.API_AUTH_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "id": "get-suppliers",
+      "name": "Get suppliers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        50
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().flatMap(({json}) => Array.isArray(json) ? json : (Array.isArray(json.data) ? json.data : [json])); return rows.filter(s => s.id).map(s => ({json:{supplier_id:s.id, url:`${$env.API_BASE_URL || 'http://api:8000'}/api/suppliers/${s.id}/reconcile`}}));"
+      },
+      "id": "create-reconciliation-requests",
+      "name": "Create reconciliation requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        50
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$json.url}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.API_AUTH_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "id": "reconcile-supplier",
+      "name": "Reconcile supplier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        50
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Fetch Shopify products and inventory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Fetch Shopify products and inventory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Shopify products and inventory": {
+      "main": [
+        [
+          {
+            "node": "Get suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get suppliers": {
+      "main": [
+        [
+          {
+            "node": "Create reconciliation requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create reconciliation requests": {
+      "main": [
+        [
+          {
+            "node": "Reconcile supplier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true
+  },
+  "versionId": ""
+}
