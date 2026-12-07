@@ -1,0 +1,202 @@
+{
+  "name": "Supplier Stock - Paid Order Fulfilment Check",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-run",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "every-2-hours",
+      "name": "Every 2 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{($env.API_BASE_URL || 'http://api:8000') + \"/api/shopify/sync\"}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.API_AUTH_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "id": "refresh-shopify-inventory-snapshot",
+      "name": "Refresh Shopify inventory snapshot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{($env.API_BASE_URL || 'http://api:8000') + \"/api/suppliers\"}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.API_AUTH_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "id": "get-suppliers",
+      "name": "Get suppliers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().flatMap(({json}) => Array.isArray(json) ? json : (Array.isArray(json.data) ? json.data : [json])); return rows.filter(s => s.id).map(s => ({json:{url:`${$env.API_BASE_URL || 'http://api:8000'}/api/suppliers/${s.id}/reconcile`}}));"
+      },
+      "id": "build-supplier-checks",
+      "name": "Build supplier checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$json.url}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.API_AUTH_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "id": "check-paid-unfulfilled-orders",
+      "name": "Check paid unfulfilled orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        70
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Refresh Shopify inventory snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 2 Hours": {
+      "main": [
+        [
+          {
+            "node": "Refresh Shopify inventory snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh Shopify inventory snapshot": {
+      "main": [
+        [
+          {
+            "node": "Get suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get suppliers": {
+      "main": [
+        [
+          {
+            "node": "Build supplier checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build supplier checks": {
+      "main": [
+        [
+          {
+            "node": "Check paid unfulfilled orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true
+  },
+  "versionId": ""
+}

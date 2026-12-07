@@ -1,0 +1,5 @@
+SKU,Shopify Stock,Effective Supplier Stock,Expected Finding
+CHAIR-001,20,22,supplier_stock_increase
+TABLE-002,4,0,supplier_stock_reduction
+LAMP-003,10,13,supplier_stock_increase
+NEW-999,,7,unknown_shopify_sku
