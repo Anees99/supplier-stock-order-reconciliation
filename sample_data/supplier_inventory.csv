@@ -1,0 +1,5 @@
+SKU,Product Name,Supplier Stock,Reserved Stock,Supplier Cost,Currency
+CHAIR-001,Oak dining chair,25,2,45.00,USD
+TABLE-002,Walnut dining table,0,0,120.00,USD
+LAMP-003,Brass table lamp,15,1,18.50,USD
+NEW-999,Sample unlisted product,8,0,5.00,USD
